@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repro Note · Bug report editor</title>
+<style>
+*{box-sizing:border-box}body{max-width:1140px;margin:auto;padding:4vw;background:#f4f5ee;color:#152e33;font:16px/1.5 system-ui}header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}b{margin-right:auto;letter-spacing:-.04em;font-size:22px}b:before{content:'◈';color:#007767;margin-right:9px}h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.055em;margin:30px 0 0}p{margin:0 0 24px}main{display:grid;grid-template-columns:1fr 1fr;gap:20px}section,aside{min-width:0;border-radius:18px;padding:24px;background:white}aside{background:#102e35;color:#edf9ef;align-self:start}label{display:block;font-size:14px;font-weight:650}input,textarea,select,button{font:inherit;color:inherit;padding:10px 13px;border:1px solid #c6d4ce;border-radius:9px;background:white}input,textarea,select{width:100%;margin:5px 0 14px;font-weight:400}textarea{resize:vertical}button{cursor:pointer;font-weight:600}button:hover{border-color:#079780}button:disabled{opacity:.45;cursor:default}aside button{background:#9aefca;color:#13343b;border:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 monospace;min-height:230px}small,output{color:#9aefca}output{display:block;margin-top:12px}progress{width:100%;accent-color:#5adbb5} @media(max-width:760px){main{grid-template-columns:1fr}section,aside{padding:16px}}
+</style>
+<header><b>Repro Note</b><button id="example">Load example</button><button id="clear">Clear</button></header>
+<h1>Write a reproducible bug report.</h1><p>Work offline. Your draft stays in this tab. Review personal details before sharing.</p>
+<main><section>
+<label>Summary<input id="title" placeholder="What breaks, and when?"></label>
+<label>Environment<input id="env" placeholder="OS, device, build number"></label>
+<label>Frequency<select id="frequency"><option>Always</option><option>Sometimes</option><option>Once</option><option selected>Unknown</option></select></label>
+<label>Steps to reproduce<textarea rows="4" id="steps" placeholder="One action per line"></textarea></label>
+<label>Expected result<textarea id="expected"></textarea></label>
+<label>Actual result<textarea id="actual"></textarea></label>
+<label>Optional logs · only counts are exported<textarea id="logs" placeholder='[WARN] Retry or {"level":"error"}'></textarea></label>
+</section><aside><small>GITHUB MARKDOWN · <span id="score"></span></small><progress max="5" aria-label="Complete fields"></progress><pre></pre><footer><button id="copy">Copy report</button><button id="save">Download .md</button></footer><output aria-live="polite"></output></aside></main>
+<script>
+const $ = id => document.getElementById(id);
+const preview = document.querySelector('pre');
+const statusLine = document.querySelector('output');
+const ids = ['title','env','steps','expected','actual','frequency','logs'];
+function countLevels(text) {
+  const counts = new Map();
+  for (const line of text.split('\n').map(s => s.trim()).filter(Boolean)) {
+    let level;
+    if (line.startsWith('{')) {
+      try {
+        const obj = JSON.parse(line);
+        level = String(obj.level || obj.severity).trim().match(/^(debug|info|notice|warn(?:ing)?|error|critical|fatal)$/i)?.[0];
+      } catch { level = 'UNKNOWN'; }
+    } else {
+      level = line.match(/\b(debug|info|notice|warn(?:ing)?|error|critical|fatal)\b/i)?.[0];
+    }
+    const key = (level || 'UNKNOWN').toUpperCase().replace(/^WARN$/, 'WARNING');
+    counts.set(key,(counts.get(key) || 0) + 1);
+  }
+  return [...counts].sort().map(([key,n]) => key + ' × ' + n).join(' · ');
+}
+function render() {
+  const values = ids.map(id => $(id).value.trim());
+  const [title,env,steps,expected,actual,frequency,logs] = values;
+  const done = values.slice(0,5).filter(Boolean).length;
+  const same = expected && expected === actual;
+  $('score').textContent = done + '/5 required fields';
+  document.querySelector('progress').value = done;
+  $('save').disabled = $('copy').disabled = done < 5 || !!same;
+  statusLine.textContent = same ? 'Expected and actual results are identical.' : done < 5 ? 'Complete all five required fields to export.' : 'Ready for review.';
+  const list = steps.split('\n').map(s => s.trim()).filter(Boolean).map((s,i) => (i+1)+'. '+s).join('\n');
+  preview.textContent = ['# '+(title || 'Untitled issue'),'**Environment** '+env,'**Frequency** '+frequency,'## Steps to reproduce',list,'## Expected',expected,'## Actual',actual,logs ? '## Log summary\n\n'+countLevels(logs) : ''].join('\n\n').trim();
+}
+function replaceDraft(data) {
+  if (ids.some(id => id !== 'frequency' && $(id).value) && !confirm('Replace the current draft?')) return;
+  ids.forEach((id,i) => $(id).value = data[i] || (id === 'frequency' ? 'Unknown' : ''));
+  render();
+}
+$('example').onclick = () => replaceDraft(['Filter resets after refresh','Sample planner 1.2 · Linux · Firefox','Open the task list\nSelect Completed\nReload the page','Only completed tasks appear.','All tasks appear.','Always','INFO load\nWARN missing preference\n{"severity":"error","message":"read failed"}']);
+$('clear').onclick = () => replaceDraft([]);
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(preview.textContent); statusLine.textContent = 'Copied.'; }
+  catch { statusLine.textContent = 'Clipboard unavailable. Download the file instead.'; }
+};
+$('save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([preview.textContent],{type:'text/markdown;charset=utf-8'}));
+  link.download = 'issue.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+document.addEventListener('input',render);
+render();
+</script></html>
