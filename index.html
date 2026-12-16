@@ -14,7 +14,7 @@
 <label>Expected result<textarea id="expected"></textarea></label>
 <label>Actual result<textarea id="actual"></textarea></label>
 <label>Optional logs · only counts are exported<textarea id="logs" placeholder='[WARN] Retry or {"level":"error"}'></textarea></label>
-</section><aside><small>GITHUB MARKDOWN · <span id="score"></span></small><progress max="5" aria-label="Complete fields"></progress><pre></pre><footer><button id="copy">Copy report</button><button id="save">Download .md</button></footer><output aria-live="polite"></output></aside></main>
+</section><aside><small>GITHUB MARKDOWN · <span id="score"></span></small><progress max="5" aria-label="Complete fields"></progress><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="mask" style="width:auto">Hide email addresses in export</label><pre></pre><footer><button id="copy">Copy report</button><button id="save">Download .md</button></footer><output aria-live="polite"></output></aside></main>
 <script>
 const $ = id => document.getElementById(id);
 const preview = document.querySelector('pre');
@@ -47,7 +47,10 @@ function render() {
   $('save').disabled = $('copy').disabled = done < 5 || !!same;
   statusLine.textContent = same ? 'Expected and actual results are identical.' : done < 5 ? 'Complete all five required fields to export.' : 'Ready for review.';
   const list = steps.split('\n').map(s => s.trim().replace(/^(?:\d+[.)]|[-*•])\s+/, '')).filter(Boolean).map((s,i) => (i+1)+'. '+s).join('\n');
-  preview.textContent = ['# '+(title || 'Untitled issue'),'**Environment** '+env,'**Frequency** '+frequency,'## Steps to reproduce',list,'## Expected',expected,'## Actual',actual,logs ? '## Log summary\n\n'+countLevels(logs) : ''].join('\n\n').trim();
+  const markdown = ['# '+(title || 'Untitled issue'),'**Environment** '+env,'**Frequency** '+frequency,'## Steps to reproduce',list,'## Expected',expected,'## Actual',actual,logs ? '## Log summary\n\n'+countLevels(logs) : ''].join('\n\n').trim();
+  preview.textContent = $('mask').checked
+    ? markdown.replace(/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/gi,'[email hidden]')
+    : markdown;
 }
 function replaceDraft(data) {
   if (ids.some(id => id !== 'frequency' && $(id).value) && !confirm('Replace the current draft?')) return;
