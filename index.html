@@ -46,13 +46,13 @@ function render() {
   document.querySelector('progress').value = done;
   $('save').disabled = $('copy').disabled = done < 5 || !!same;
   statusLine.textContent = same ? 'Expected and actual results are identical.' : done < 5 ? 'Complete all five required fields to export.' : 'Ready for review.';
-  const list = steps.split('\n').map(s => s.trim()).filter(Boolean).map((s,i) => (i+1)+'. '+s).join('\n');
+  const list = steps.split('\n').map(s => s.trim().replace(/^(?:\d+[.)]|[-*•])\s+/, '')).filter(Boolean).map((s,i) => (i+1)+'. '+s).join('\n');
   preview.textContent = ['# '+(title || 'Untitled issue'),'**Environment** '+env,'**Frequency** '+frequency,'## Steps to reproduce',list,'## Expected',expected,'## Actual',actual,logs ? '## Log summary\n\n'+countLevels(logs) : ''].join('\n\n').trim();
 }
 function replaceDraft(data) {
   if (ids.some(id => id !== 'frequency' && $(id).value) && !confirm('Replace the current draft?')) return;
   ids.forEach((id,i) => $(id).value = data[i] || (id === 'frequency' ? 'Unknown' : ''));
-  render();
+  updateDraft();
 }
 $('example').onclick = () => replaceDraft(['Filter resets after refresh','Sample planner 1.2 · Linux · Firefox','Open the task list\nSelect Completed\nReload the page','Only completed tasks appear.','All tasks appear.','Always','INFO load\nWARN missing preference\n{"severity":"error","message":"read failed"}']);
 $('clear').onclick = () => replaceDraft([]);
@@ -67,6 +67,17 @@ $('save').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href),1000);
 };
-document.addEventListener('input',render);
+// Avoid losing a draft on reload without storing issue details or logs.
+function warnOnExit(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+function updateDraft() {
+  render();
+  window.removeEventListener('beforeunload', warnOnExit);
+  if (ids.some(id => id !== 'frequency' && $(id).value.trim()))
+    window.addEventListener('beforeunload', warnOnExit);
+}
+document.addEventListener('input', updateDraft);
 render();
 </script></html>
