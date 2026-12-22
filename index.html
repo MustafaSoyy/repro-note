@@ -40,13 +40,14 @@ function countLevels(text) {
 function render() {
   const values = ids.map(id => $(id).value.trim());
   const [title,env,steps,expected,actual,frequency,logs] = values;
-  const done = values.slice(0,5).filter(Boolean).length;
+  const stepLines = steps.split('\n').map(s => s.trim().replace(/^(?:\d+[.)]|[-*•])(?:\s+|$)/, '')).filter(Boolean);
+  const done = [title,env,stepLines.length,expected,actual].filter(Boolean).length;
   const same = expected && expected === actual;
   $('score').textContent = done + '/5 required fields';
   document.querySelector('progress').value = done;
   $('save').disabled = $('copy').disabled = done < 5 || !!same;
   statusLine.textContent = same ? 'Expected and actual results are identical.' : done < 5 ? 'Complete all five required fields to export.' : 'Ready for review.';
-  const list = steps.split('\n').map(s => s.trim().replace(/^(?:\d+[.)]|[-*•])\s+/, '')).filter(Boolean).map((s,i) => (i+1)+'. '+s).join('\n');
+  const list = stepLines.map((s,i) => (i+1)+'. '+s).join('\n');
   const markdown = ['# '+(title || 'Untitled issue'),'**Environment** '+env,'**Frequency** '+frequency,'## Steps to reproduce',list,'## Expected',expected,'## Actual',actual,logs ? '## Log summary\n\n'+countLevels(logs) : ''].join('\n\n').trim();
   preview.textContent = $('mask').checked
     ? markdown.replace(/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/gi,'[email hidden]')
